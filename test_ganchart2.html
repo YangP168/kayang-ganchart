@@ -1,0 +1,1521 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Kayang.YangP -->
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--<script src="solarlunar.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>-->
+    <script src="kayang.ganchart.js"></script>
+    <link href="kayang.ganchart.css" type="text/css" rel="stylesheet">
+
+    <title>Kayang甘特图--任务模式</title>
+    <style>
+        body {
+            padding: 10px;
+            background: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+
+        .gcontainer {
+            /*max-width: 1200px;
+            margin: 0 auto;*/
+            background: white;
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid #eee;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            height: 100%;
+        }
+
+        .toolbar ul li {
+            padding: 0 10px;
+        }
+
+        .toolbar input {
+            padding: 3px 5px;
+            border-radius: 3px;
+            border: 1px solid #c0c0c0;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div style="height:40px;"></div>
+    <ul style="display:flex;list-style:none;height:100%">
+        <li style="width:75%;">
+            <div class="gcontainer" id="gantt" style="height:800px;width:100%;"></div>
+        </li>
+        <li style="width:25%">
+            <div style="padding:10px;height:800px;width:100%" class="toolbar">
+                <ul style="display:flex;list-style:none;padding:5px;">
+                    <li></li>
+                    <!--<li><input type="button" value="多层项目" onclick="loadData(1);" /></li>-->
+                    <!--<li><input type="button" value="显示目录结构" onclick="showData(2);" /></li>-->
+                    <li><input type="button" value="任务清单" onclick="showData(1);" /></li>
+                    <li><input type="button" value="变化清单" onclick="showData(0);" /></li>
+                    <li><input type="button" value="新计划" onclick="newProject();" /></li>
+                    <li></li>
+                </ul>
+                <div id="viewdata" style="height:calc(100% - 30px);background-color:white;border:1px solid #c0c0c0;white-space: pre-wrap;    overflow: auto;"></div>
+            </div>
+        </li>
+    </ul>
+
+    <script>
+
+        // ==========================
+        // 全局控制函数
+        // ==========================
+        let gantt = null;
+        //itemData为项目总结构案例：
+        //根项目：itemId=0， 不显示，导入导出时必须
+        //    一级项目
+        //        二级项目  --最多两级
+        const itemData = {
+            itemId: 0,
+            itemName: "软件开发项目",
+            startDate: "2026-05-01",
+            endDate: "2026-12-31",
+            items: [
+                {
+                    itemId: 1,
+                    itemName: "项目启动与调研阶段",
+                    startDate: "2026-05-01",
+                    endDate: "2026-06-15",
+                    progress:10,
+                    roleId: 100,   //角色
+                    items: [
+                        {
+                            itemId: 11,
+                            itemName: "项目启动会议",
+                            startDate: "2026-05-01",
+                            endDate: "2026-05-03"
+                        },
+                        {
+                            itemId: 12,
+                            itemName: "可行性研究",
+                            startDate: "2026-05-04",
+                            endDate: "2026-05-18",
+                            data: [
+                                {
+                                    "taskId": "11",
+                                    "type": "FS",
+                                    "lag": {
+                                        "days": 1,
+                                        "hours": 0,
+                                        "minutes": 0
+                                    }
+                                }
+                            ],
+                        },
+                        {
+                            itemId: 13,
+                            itemName: "需求调研",
+                            startDate: "2026-05-19",
+                            endDate: "2026-06-08",
+                            data: [
+                                {
+                                    "taskId": "12",
+                                    "type": "SS",
+                                    "lag": {
+                                        "days": 15,
+                                        "hours": 0,
+                                        "minutes": 0
+                                    }
+                                }
+                            ],
+                        },
+                        {
+                            itemId: 14,
+                            itemName: "项目计划细化",
+                            //startDate: "2026-06-09",
+                            //endDate: "2026-06-15",
+                            items: [
+                                {
+                                    itemId: 141,
+                                    itemName: "采购计划",
+                                    startDate: "2026-06-19",
+                                    endDate: "2026-06-25",
+                                    "data": [
+                                        {
+                                            "taskId": "13",
+                                            "type": "FS",
+                                            "lag": {
+                                                "days": 11,
+                                                "hours": 0,
+                                                "minutes": 0
+                                            }
+                                        }
+                                    ],
+                                },
+                                {
+                                    itemId: 142,
+                                    itemName: "后勤服务计划",
+                                    startDate: "2026-06-19",
+                                    endDate: "2026-06-25"
+                                },
+                                {
+                                    itemId: 143,
+                                    itemName: "培训计划",
+                                    startDate: "2026-06-19",
+                                    endDate: "2026-06-25"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    itemId: 2,
+                    itemName: "系统设计阶段",
+                    startDate: "2026-06-16",
+                    endDate: "2026-07-31",
+                    items: [
+                        {
+                            itemId: 21,
+                            itemName: "概要设计",
+                            startDate: "2026-06-16",
+                            endDate: "2026-07-06",
+                            "data": [
+                                {
+                                    "taskId": "12",
+                                    "type": "FS",
+                                    "lag": {
+                                        "days": 29,
+                                        "hours": 0,
+                                        "minutes": 0
+                                    }
+                                }
+                            ],
+                        },
+                        {
+                            itemId: 22,
+                            itemName: "详细设计",
+                            startDate: "2026-07-07",
+                            endDate: "2026-07-27"
+                        },
+                        {
+                            itemId: 23,
+                            itemName: "设计评审",
+                            startDate: "2026-07-28",
+                            endDate: "2026-07-31"
+                        }
+                    ]
+                },
+                {
+                    itemId: 3,
+                    itemName: "开发实现阶段",
+                    startDate: "2026-08-01",
+                    endDate: "2026-10-31",
+                    items: [
+                        {
+                            itemId: 31,
+                            itemName: "前端开发",
+                            startDate: "2026-08-01",
+                            endDate: "2026-10-15"
+                        },
+                        {
+                            itemId: 32,
+                            itemName: "后端开发",
+                            startDate: "2026-08-01",
+                            endDate: "2026-10-15"
+                        },
+                        {
+                            itemId: 33,
+                            itemName: "数据库开发",
+                            startDate: "2026-08-01",
+                            endDate: "2026-09-15"
+                        },
+                        {
+                            itemId: 34,
+                            itemName: "集成开发",
+                            startDate: "2026-10-01",
+                            endDate: "2026-10-31"
+                        }
+                    ]
+                },
+                {
+                    itemId: 4,
+                    itemName: "测试阶段",
+                    startDate: "2026-11-01",
+                    endDate: "2026-12-15",
+                    items: [
+                        {
+                            itemId: 41,
+                            itemName: "单元测试",
+                            startDate: "2026-11-01",
+                            endDate: "2026-11-10"
+                        },
+                        {
+                            itemId: 42,
+                            itemName: "集成测试",
+                            startDate: "2026-11-11",
+                            endDate: "2026-11-25"
+                        },
+                        {
+                            itemId: 43,
+                            itemName: "系统测试",
+                            startDate: "2026-11-26",
+                            endDate: "2026-12-10"
+                        },
+                        {
+                            itemId: 44,
+                            itemName: "用户验收测试",
+                            startDate: "2026-12-11",
+                            endDate: "2026-12-15"
+                        }
+                    ]
+                },
+                {
+                    itemId: 5,
+                    itemName: "部署与项目收尾阶段",
+                    startDate: "2026-12-16",
+                    endDate: "2026-12-31",
+                    items: [
+                        {
+                            itemId: 51,
+                            itemName: "系统部署",
+                            startDate: "2026-12-16",
+                            endDate: "2026-12-20"
+                        },
+                        {
+                            itemId: 52,
+                            itemName: "用户培训",
+                            startDate: "2026-12-21",
+                            endDate: "2026-12-25"
+                        },
+                        {
+                            itemId: 53,
+                            itemName: "项目总结",
+                            startDate: "2026-12-26",
+                            endDate: "2026-12-31",
+                            milestone: true
+                        }
+                    ]
+                }
+            ]
+        };
+        const itemData1=[{
+        "id": "1",
+        "xid": "0",
+        "row": 0,
+        "name": "项目启动与调研阶段",
+        "start": "2026-05-01T00:00:00.000Z",
+        "end": "2026-06-17T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "_S",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "1",
+        "summary": "1",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "项目启动与调研阶段",
+        "items": [],
+        "path": "1"
+    },
+    {
+        "id": "11",
+        "xid": "1",
+        "row": 1,
+        "name": "项目启动会议",
+        "start": "2026-05-01T00:00:00.000Z",
+        "end": "2026-05-03T00:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "项目启动会议",
+        "items": [],
+        "path": "1.1"
+    },
+    {
+        "id": "12",
+        "xid": "1",
+        "row": 2,
+        "name": "可行性研究",
+        "start": "2026-05-04T00:00:00.000Z",
+        "end": "2026-05-18T00:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "11",
+                "type": "FS",
+                "lag": {
+                    "days": 1,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "可行性研究",
+        "items": [],
+        "path": "1.2"
+    },
+    {
+        "id": "13",
+        "xid": "1",
+        "row": 3,
+        "name": "需求调研",
+        "start": "2026-05-19T00:00:00.000Z",
+        "end": "2026-06-01T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "12",
+                "type": "SS",
+                "lag": {
+                    "days": 15,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "需求调研",
+        "items": [],
+        "path": "1.3"
+    },
+    {
+        "id": "14",
+        "xid": "1",
+        "row": 4,
+        "name": "项目计划细化",
+        "start": "2026-06-01T12:00:00.000Z",
+        "end": "2026-06-17T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "_S",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "2",
+        "summary": "1",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "项目计划细化",
+        "items": [],
+        "path": "1.4"
+    },
+    {
+        "id": "141",
+        "xid": "14",
+        "row": 5,
+        "name": "采购计划",
+        "start": "2026-06-01T12:00:00.000Z",
+        "end": "2026-06-08T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "3",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "13",
+                "type": "FS",
+                "lag": ""
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "采购计划",
+        "items": [],
+        "path": "1.4.1"
+    },
+    {
+        "id": "142",
+        "xid": "14",
+        "row": 6,
+        "name": "后勤服务计划",
+        "start": "2026-06-08T12:00:00.000Z",
+        "end": "2026-06-12T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "3",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "后勤服务计划",
+        "items": [],
+        "path": "1.4.2"
+    },
+    {
+        "id": "143",
+        "xid": "14",
+        "row": 7,
+        "name": "培训计划",
+        "start": "2026-06-11T12:00:00.000Z",
+        "end": "2026-06-17T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "3",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "培训计划",
+        "items": [],
+        "path": "1.4.3"
+    },
+    {
+        "id": "2",
+        "xid": "0",
+        "row": 8,
+        "name": "系统设计阶段",
+        "start": "2026-06-16T00:00:00.000Z",
+        "end": "2026-07-20T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "_S",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "1",
+        "summary": "1",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "系统设计阶段",
+        "items": [],
+        "path": "2"
+    },
+    {
+        "id": "21",
+        "xid": "2",
+        "row": 9,
+        "name": "概要设计",
+        "start": "2026-06-16T00:00:00.000Z",
+        "end": "2026-07-06T00:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "12",
+                "type": "FS",
+                "lag": {
+                    "days": 29,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "概要设计",
+        "items": [],
+        "path": "2.1"
+    },
+    {
+        "id": "22",
+        "xid": "2",
+        "row": 10,
+        "name": "详细设计",
+        "start": "2026-07-07T00:00:00.000Z",
+        "end": "2026-07-15T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "详细设计",
+        "items": [],
+        "path": "2.2"
+    },
+    {
+        "id": "23",
+        "xid": "2",
+        "row": 11,
+        "name": "设计评审",
+        "start": "2026-07-15T12:00:00.000Z",
+        "end": "2026-07-20T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "设计评审",
+        "items": [],
+        "path": "2.3"
+    },
+    {
+        "id": "3",
+        "xid": "0",
+        "row": 12,
+        "name": "开发实现阶段",
+        "start": "2026-07-20T12:00:00.000Z",
+        "end": "2026-10-15T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "_S",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "1",
+        "summary": "1",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "开发实现阶段",
+        "items": [],
+        "path": "3"
+    },
+    {
+        "id": "31",
+        "xid": "3",
+        "row": 13,
+        "name": "前端开发",
+        "start": "2026-07-20T12:00:00.000Z",
+        "end": "2026-08-19T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "前端开发",
+        "items": [],
+        "path": "3.1"
+    },
+    {
+        "id": "32",
+        "xid": "3",
+        "row": 14,
+        "name": "后端开发",
+        "start": "2026-08-19T12:00:00.000Z",
+        "end": "2026-09-07T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "后端开发",
+        "items": [],
+        "path": "3.2"
+    },
+    {
+        "id": "33",
+        "xid": "3",
+        "row": 15,
+        "name": "数据库开发",
+        "start": "2026-09-07T12:00:00.000Z",
+        "end": "2026-10-02T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "数据库开发",
+        "items": [],
+        "path": "3.3"
+    },
+    {
+        "id": "34",
+        "xid": "3",
+        "row": 16,
+        "name": "集成开发",
+        "start": "2026-10-01T00:00:00.000Z",
+        "end": "2026-10-15T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "集成开发",
+        "items": [],
+        "path": "3.4"
+    },
+    {
+        "id": "4",
+        "xid": "0",
+        "row": 17,
+        "name": "测试阶段",
+        "start": "2026-10-15T12:00:00.000Z",
+        "end": "2026-12-09T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "_S",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "1",
+        "summary": "1",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "测试阶段",
+        "items": [],
+        "path": "4"
+    },
+    {
+        "id": "41",
+        "xid": "4",
+        "row": 18,
+        "name": "单元测试",
+        "start": "2026-10-15T12:00:00.000Z",
+        "end": "2026-10-26T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "34",
+                "type": "FS",
+                "lag": ""
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "单元测试",
+        "items": [],
+        "path": "4.1"
+    },
+    {
+        "id": "42",
+        "xid": "4",
+        "row": 19,
+        "name": "集成测试",
+        "start": "2026-10-26T12:00:00.000Z",
+        "end": "2026-11-09T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "34",
+                "type": "FS",
+                "lag": {
+                    "days": 11,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "集成测试",
+        "items": [],
+        "path": "4.2"
+    },
+    {
+        "id": "43",
+        "xid": "4",
+        "row": 20,
+        "name": "系统测试",
+        "start": "2026-11-09T12:00:00.000Z",
+        "end": "2026-11-23T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "41",
+                "type": "FS",
+                "lag": {
+                    "days": 14,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "系统测试",
+        "items": [],
+        "path": "4.3"
+    },
+    {
+        "id": "44",
+        "xid": "4",
+        "row": 21,
+        "name": "用户验收测试",
+        "start": "2026-11-23T12:00:00.000Z",
+        "end": "2026-12-09T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "43",
+                "type": "FS",
+                "lag": ""
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "用户验收测试",
+        "items": [],
+        "path": "4.4"
+    },
+    {
+        "id": "5",
+        "xid": "0",
+        "row": 22,
+        "name": "部署与项目收尾阶段",
+        "start": "2026-12-09T12:00:00.000Z",
+        "end": "2026-12-28T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "_S",
+        "progress": 0,
+        "desc": "",
+        "status": 0,
+        "level": "1",
+        "summary": "1",
+        "data": [],
+        "category": "X",
+        "col": 0,
+        "text": "部署与项目收尾阶段",
+        "items": [],
+        "path": "5"
+    },
+    {
+        "id": "51",
+        "xid": "5",
+        "row": 23,
+        "name": "系统部署",
+        "start": "2026-12-09T12:00:00.000Z",
+        "end": "2026-12-14T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "42",
+                "type": "FS",
+                "lag": {
+                    "days": 30,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "系统部署",
+        "items": [],
+        "path": "5.1"
+    },
+    {
+        "id": "52",
+        "xid": "5",
+        "row": 24,
+        "name": "用户培训",
+        "start": "2026-12-15T12:00:00.000Z",
+        "end": "2026-12-28T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "0",
+        "type": "A",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "51",
+                "type": "FS",
+                "lag": {
+                    "days": 1,
+                    "hours": 0,
+                    "minutes": 0
+                }
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "用户培训",
+        "items": [],
+        "path": "5.2"
+    },
+    {
+        "id": "53",
+        "xid": "5",
+        "row": 25,
+        "name": "项目总结",
+        "start": "2026-12-28T12:00:00.000Z",
+        "end": "2026-12-28T12:00:00.000Z",
+        "assignee": "",
+        "milestone": "1",
+        "type": "_Z",
+        "progress": 0,
+        "desc": "",
+        "status": 1,
+        "level": "2",
+        "summary": "0",
+        "data": [
+            {
+                "taskId": "52",
+                "type": "FS",
+                "lag": ""
+            }
+        ],
+        "category": "X",
+        "col": 0,
+        "text": "项目总结",
+        "items": [],
+        "path": "5.3"
+    }
+];
+
+        //项目角色案例
+        const roles = [
+            {
+                roleId: "R001",
+                roleName: "项目发起人 (Sponsor)",
+                keyResponsibilities: [
+                    "为项目争取和批准预算",
+                    "确保项目目标与公司战略一致",
+                    "在高层层面解决重大问题和冲突"
+                ],
+                specificDuties: [
+                    "签署并授权项目章程",
+                    "定期听取项目状态汇报",
+                    "为项目提供必要的政治和资源支持",
+                    "参与并批准项目的关键里程碑决策",
+                    "在项目遇到重大阻碍时，利用自身影响力协助解决"
+                ],
+                performanceMetrics: [
+                    "项目是否在批准的预算内完成",
+                    "项目交付物是否达成预期的战略商业目标",
+                    "项目关键决策的延迟次数",
+                    "因高层支持不足导致的项目阻塞事件数"
+                ],
+                authority: [
+                    "批准项目章程",
+                    "批准超过X万元的重大变更",
+                    "有权终止项目"
+                ],
+                reportsTo: null
+            },
+            {
+                roleId: "R002",
+                roleName: "项目经理 (Project Manager)",
+                keyResponsibilities: [
+                    "制定总体项目计划和时间表",
+                    "协调各团队工作",
+                    "跟踪进度、预算和风险",
+                    "向发起人和干系人汇报"
+                ],
+                specificDuties: [
+                    "创建并维护详细的项目计划，包括WBS、时间线和依赖关系",
+                    "组织和主持项目启动会、周会、回顾会等各类会议",
+                    "识别、记录并积极管理项目风险和问题",
+                    "管理和分配项目资源，确保资源有效利用",
+                    "与所有项目干系人保持沟通，管理他们的期望",
+                    "准备并提交定期的状态报告和绩效指标"
+                ],
+                performanceMetrics: [
+                    "项目按时交付率（实际完成日期 vs 计划日期）",
+                    "项目成本偏差率（实际支出 vs 预算）",
+                    "已识别风险的有效缓解比例",
+                    "项目干系人满意度评分",
+                    "项目计划的更新频率和准确性"
+                ],
+                authority: [
+                    "管理日常项目运作",
+                    "分配团队内部资源",
+                    "批准小于X千元的变更"
+                ],
+                reportsTo: ["R001"]
+            },
+            {
+                roleId: "R003",
+                roleName: "产品负责人 (Product Owner)",
+                keyResponsibilities: [
+                    "定义网站的功能需求（用户故事）",
+                    "维护和优先排序产品待办列表",
+                    "评审迭代交付成果，接受或拒绝"
+                ],
+                specificDuties: [
+                    "深入理解市场需求和用户痛点，将其转化为清晰的产品特性",
+                    "编写、澄清和优化用户故事，确保开发团队理解其意图",
+                    "根据商业价值和紧急程度，持续更新产品待办列表的优先级",
+                    "参加每日站会以解答开发团队的问题",
+                    "在每次迭代结束时，对完成的功能进行验收，决定是否纳入产品"
+                ],
+                performanceMetrics: [
+                    "产品待办列表的清晰度和完整性（通过团队反馈衡量）",
+                    "迭代目标的达成率（Sprint Goal Achievement Rate）",
+                    "已交付功能的验收通过率",
+                    "用户故事的平均生命周期（从创建到完成）",
+                    "最终产品的用户满意度或市场接受度"
+                ],
+                authority: [
+                    "决定“做什么”和优先级",
+                    "对产品功能的最终验收负责"
+                ],
+                reportsTo: ["R002", "R001"]
+            },
+            {
+                roleId: "R004",
+                roleName: "技术负责人 (Technical Lead)",
+                keyResponsibilities: [
+                    "设计系统架构",
+                    "指导开发团队的技术工作",
+                    "进行代码审查，确保代码质量"
+                ],
+                specificDuties: [
+                    "评估并选择合适的技术栈和第三方库",
+                    "设计系统的整体架构，包括模块划分、接口规范和数据流",
+                    "编写核心或复杂功能的代码，解决关键技术难题",
+                    "审核团队成员的代码，确保符合编码规范和最佳实践",
+                    "为团队成员提供技术培训和指导，提升团队整体技术水平",
+                    "评估技术风险，并提出解决方案"
+                ],
+                performanceMetrics: [
+                    "系统架构的稳定性与扩展性（通过故障率和重构频率衡量）",
+                    "代码审查的覆盖率和效率",
+                    "团队代码质量指标（如静态代码分析得分、Bug密度）",
+                    "关键技术难题的解决时效",
+                    "团队技术能力提升情况（通过技能评估或反馈衡量）"
+                ],
+                authority: [
+                    "技术方案决策权",
+                    "对技术债务提出建议"
+                ],
+                reportsTo: ["R002"]
+            },
+            {
+                roleId: "R005",
+                roleName: "开发团队 (Development Team)",
+                keyResponsibilities: [
+                    "根据用户故事进行编码和单元测试",
+                    "参与每日站会，汇报进展"
+                ],
+                specificDuties: [
+                    "从产品待办列表中领取任务，并估算完成时间",
+                    "按照设计文档和编码规范进行高质量的代码编写",
+                    "编写和执行单元测试，确保代码功能正确且稳定",
+                    "参与代码审查，互相检查和学习",
+                    "在每日站会上同步个人工作进展、计划和遇到的障碍",
+                    "协作解决开发过程中遇到的各种技术问题"
+                ],
+                performanceMetrics: [
+                    "迭代承诺任务的完成率",
+                    "代码提交的及时性和质量（通过CI/CD流水线指标衡量）",
+                    "单元测试的覆盖率和通过率",
+                    "引入生产环境的缺陷数量",
+                    "团队成员间的协作效率（通过任务流转时间衡量）"
+                ],
+                authority: [
+                    "自组织决定“如何开发”",
+                    "估算开发工作量"
+                ],
+                reportsTo: ["R004", "R003"]
+            },
+            {
+                roleId: "R006",
+                roleName: "UI/UX 设计师",
+                keyResponsibilities: [
+                    "设计网站的用户界面和用户体验流程",
+                    "提供设计稿和交互原型"
+                ],
+                specificDuties: [
+                    "研究目标用户的习惯和偏好，进行用户画像分析",
+                    "绘制网站的信息架构图和用户旅程图",
+                    "制作低保真和高保真的线框图和视觉设计稿",
+                    "创建交互原型，模拟用户操作流程",
+                    "与前端开发紧密合作，确保设计效果被精确实现",
+                    "根据用户反馈和可用性测试结果，持续优化设计方案"
+                ],
+                performanceMetrics: [
+                    "设计稿到开发实现的还原度",
+                    "设计交付物的及时性（按时完成线框图、原型、视觉稿）",
+                    "设计可用性测试的通过率和用户满意度评分",
+                    "设计修改次数和返工率",
+                    "设计创新性或品牌一致性评价"
+                ],
+                authority: [
+                    "对设计方案的创意和可用性负责"
+                ],
+                reportsTo: ["R003", "R002"]
+            },
+            {
+                roleId: "R007",
+                roleName: "测试经理 (Test Manager)",
+                keyResponsibilities: [
+                    "制定测试策略和计划",
+                    "管理测试用例的设计和执行",
+                    "报告缺陷和产品质量状况"
+                ],
+                specificDuties: [
+                    "根据产品需求和设计文档，制定全面的测试策略和测试计划",
+                    "领导或指导测试工程师设计覆盖各种场景的测试用例",
+                    "组织并执行不同阶段的测试，如单元测试、集成测试、系统测试、用户验收测试(UAT)",
+                    "管理缺陷跟踪系统，记录、分类和跟进所有发现的Bug",
+                    "汇总测试结果，产出测试报告，评估产品质量和发布风险",
+                    "与开发团队协作，快速定位和修复问题"
+                ],
+                performanceMetrics: [
+                    "测试用例的覆盖率和有效性",
+                    "缺陷发现的提前期（越早发现越好）",
+                    "生产环境中逃逸的严重缺陷数量",
+                    "测试执行的效率和周期时间",
+                    "测试报告的准确性和及时性"
+                ],
+                authority: [
+                    "决定测试准入/准出标准",
+                    "发布质量风险评估"
+                ],
+                reportsTo: ["R002"]
+            },
+            {
+                roleId: "R008",
+                roleName: "业务分析师 (Business Analyst)",
+                keyResponsibilities: [
+                    "收集并分析业务需求",
+                    "与产品负责人协作，细化用户故事"
+                ],
+                specificDuties: [
+                    "与各业务部门沟通，收集原始需求和业务规则",
+                    "运用流程图、数据字典等工具，对需求进行结构化分析和建模",
+                    "编写详细的需求规格说明书(SRS)",
+                    "将复杂的业务需求拆解成适合敏捷开发的用户故事",
+                    "在开发过程中，随时为团队解答业务逻辑相关的问题",
+                    "验证最终交付的功能是否满足最初的业务需求"
+                ],
+                performanceMetrics: [
+                    "需求文档的准确性和完整性",
+                    "因需求不明确导致的开发返工次数",
+                    "用户故事的清晰度和可开发性（通过开发团队反馈衡量）",
+                    "需求变更的频率和影响范围",
+                    "最终交付物与原始业务需求的符合度"
+                ],
+                authority: [
+                    "对需求的准确性和完整性负责"
+                ],
+                reportsTo: ["R002", "R003"]
+            }
+        ];
+        
+
+        const data1 = [
+            {
+                id: 11, name: '项目启动会', assignee: "张三", start: '2026-02-25', end: '2026-02-25', milestone:true, progress: 0, category: "",type:"F", level: 1, priority: "high", desc: "",
+                data: []
+            },
+            {
+                id: 12, name: '需求分析', assignee: "张三", start: '2026-02-26', end: '2026-03-5', progress: 30, category: "", type: "A", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 11, type: 'FS' }]
+            },
+            {
+                id: 13, name: '系统设计', assignee: "张三", start: '2026-03-5', end: '2026-03-25', progress: 30, category: "", type: "B", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 12, type: 'FS' }]
+            },
+            {
+                id: 14, name: '前端开发', assignee: "张三", start: '2026-03-25', end: '2026-04-10', progress: 30, category: "", type: "C", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 13, type: 'SS' }]
+            },
+            {
+                id: 15, name: '后端开发', assignee: "张三", start: '2026-03-25', end: '2026-04-10', progress: 30, category: "", type: "D", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 13, type: 'FS' }]
+            },
+            {
+                id: 16, name: '联调测试', assignee: "张三", start: '2026-04-10', end: '2026-04-20', progress: 30, category: "", type: "D", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 15, type: 'SS' }]
+            },
+            {
+                id: 17, name: '单元测试', assignee: "张三", start: '2026-04-15', end: '2026-04-30', progress: 30, category: "", type: "B", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 16, type: 'SF' }]
+            },
+            {
+                id: 18, name: '综合测试', assignee: "张三", start: '2026-04-10', end: '2026-05-10', progress: 30, category: "", type: "B", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 16, type: 'FF' }]
+            },
+            {
+                id: 19, name: '用户测试', assignee: "张三", start: '2026-05-11', end: '2026-05-30', progress: 30, category: "", type: "E", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 18, type: 'FS' }]
+            },
+            {
+                id: 20, name: 'kickoff', assignee: "张三", start: '2026-05-31', end: '2026-05-31', milestone:true, progress: 30, category: "", type: "F", level: 1, priority: "high", desc: "",
+                data: [{ taskId: 19, type: 'FS' }]
+            }
+        ];
+
+        const taskFields = [
+            //{ id: "id", title: "ID", width: 45, dtid: 201 },
+            { id: "name", title: "名称", width: 120, dtid: 401 },
+            { id: "start", title: "开始时间", format: "long date", dtid: 181 },
+            { id: "end", title: "结束时间", format: "long date", dtid: 181 },
+            { id: "assignee", title: "主管", dtid: 401 },
+            { id: "milestone", title: "里程碑", format: "true|false", dtid: 202 },
+            { id: "type", title: "类型"},
+            { id: "progress", title: "进度", format: "##.0%", dtid: 211 },
+            { id: "desc", title: "说明" }
+        ];
+        const series =
+            [
+                {
+                    type: "A",
+                    title: "未开启",
+                    canDrag: true,
+                    canDragStart: true,
+                    canDragEnd: true
+                },
+                {
+                    type: "B",
+                    title: "未完成",
+                    canDrag: true,
+                    canDragStart: false,
+                    canDragEnd: true
+                },
+                {
+                    type: "C",
+                    title: "推迟",
+                    canDrag: true,
+                    canDragStart: true,
+                    canDragEnd: true
+                },
+                {
+                    type: "D",
+                    title: "挂起",
+                    canDrag: true,
+                    canDragStart: true,
+                    canDragEnd: true
+                },
+                {
+                    type: "E",
+                    title: "已完成",
+                    canDrag: true,
+                    canDragStart: false,
+                    canDragEnd: false
+                }
+                //,{
+                //    type: "_Z",
+                //    title: "里程碑",
+                //    canDrag: true,
+                //    bgColor: "red"
+                //}
+                //,{
+                //    type: "_S",
+                //    title: "汇总任务",
+                //    bgColor:"#3498db",
+                //    canDrag: false
+                //}
+            ];
+        const specialDays = {
+            holidays: ['2026/1/1', '2026/1/2', '2026/3/8', '2026/5/1', '2026/5/2', '2026/5/3', '2026/5/4', '2026/10/1', '2026/2/25', '2026/2/26'],
+            weekendOns: ['2026/5/9'], //周末调休上班
+            workdayOffs: ['2026/5/5']  //工作日调休休息
+        };
+        const assignees = [{ id: '0001', title: '张三' }, { id: '0002', title: '李四' }, { id: '0003', title: '王五' }, { id: '0004', title: '赵六' }];
+
+        const categories = [
+            { type: "X", title: "出勤", rowIndex: 0 }
+            , { type: "Y", title: "劳动合同", rowIndex: 1 }
+        ];
+        // 英文 locale — 直接传入 options.locale 即可切换为英文
+        const locale=
+        {
+            // ── 视图切换 ──
+            view_day: 'Day', view_week: 'Week', view_month: 'Month', view_year: 'Year',
+
+            // ── 缩放下拉 ──
+            zoom_small: 'Small', zoom_medium: 'Medium', zoom_large: 'Large', zoom_xlarge: 'X-Large',
+
+            // ── 工具栏按钮 ──
+            btn_today: 'Today', btn_refresh: 'Refresh', btn_newPlan: 'New Plan',
+            btn_open: 'Open...', btn_save: 'Save', btn_saveAs: 'Save As...', btn_exportPdf: 'Export PDF',
+
+            // ── 列表表头 ──
+            col_projectName: 'Project Name',
+
+            // ── 右键菜单 ──
+            menu_edit: 'Edit', menu_add: 'Add', menu_addFolder: 'Add Summary',
+            menu_delete: 'Delete', menu_cancel: 'Undo Delete',
+            menu_addRef: 'Add Dependency', menu_delRef: 'Remove Dependency',
+
+            // ── 任务编辑浮窗 ──
+            ed_name: 'Name', ed_type: 'Type', ed_desc: 'Description',
+            ed_assignee: 'Assignee', ed_milestone: 'Milestone', ed_progress: 'Progress',
+            ed_confirm: 'OK', ed_cancel: 'Cancel',
+
+            // ── 新建项目对话框 ──
+            dlg_createTitle: 'Create New Project Plan',
+            dlg_projectType: 'Project Type',
+            dlg_startDate: 'Start Date', dlg_endDate: 'End Date',
+            dlg_desc: 'Description', dlg_descHint: 'Optional description',
+            dlg_ok: 'OK', dlg_cancel: 'Cancel',
+
+            // ── 提示消息 ──
+            msg_selectProject: 'Please select a project type and fill in the start/end dates.',
+            msg_endBeforeStart: 'End date cannot be earlier than start date.',
+            msg_loadTemplateFail: 'Failed to load project template: ',
+            msg_noServiceUrl: 'newProject.serviceUrl is not configured.',
+            msg_serviceFail: 'Service call failed: ',
+            msg_jsonParseFail: 'JSON parse failed: ',
+            msg_fileReadFail: 'File read failed.',
+
+            // ── 内置系列名称 ──
+            ser_milestone: 'Milestone', ser_summary: 'Summary Task',
+
+            // ── 新建默认名称 ──
+            new_taskName: 'New Task', new_summaryName: 'New Summary',
+
+            // ── PDF 导出 ──
+            pdf_exporting: 'Exporting PDF, please wait...',
+            pdf_cancelling: 'Cancelled...',
+            // ── 默认字段名 ──
+            defaultField: 'Name',
+
+            // ── 星期 ──
+            weekdays: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+
+            // ── 日期格式符 ──
+            date_year: '/', date_month: '/', date_day: '',
+            // ↑ 效果: "2026/7/6" (year="" month="/" day="" → 数字+分隔符)
+            // 如需 "Jul 6, 2026" 可改为依赖浏览器 toLocaleDateString
+
+            // ── tasktip 浮层标签 ──
+            tip_start: 'Start', tip_end: 'End', tip_duration: 'Duration',
+            tip_progress: 'Progress', tip_desc: 'Description',
+
+            // ── 错误信息 ──
+            err_loadScript: 'Failed to load script'
+        }
+
+        const colors = {
+            Weekend: "#E4F6F8",
+            Holiday: "#FFE8F0",
+            weekendOn: "#D4F2F4",
+            workdayOff:"#F2F4D4",
+            Today: "red",
+            Selected: "#bce4fa",
+            MarkLine: "#3498db",
+            Alternate: "#f8f8fa",
+            DayLine: "#f2f8f8",
+            TickLine: "#d0d0d0",
+            RefLine: "#222",
+            TaskSummary:"#3498db"
+        }
+        function init() {
+            //左边表格为项目列表，右边为任务区，上部为时间/日期刻度，下部为任务显示区
+            if (gantt) gantt.destroy();  // 先销毁旧实例
+            gantt = new ganChart("gantt", {
+            //locale: locale,
+                type: 'task',  //event模式：用于展示日程任务，如出勤、班次、请假、加班、劳动合同等都有开始结束时间，同项目(行)可以显示多任务。task模式：用于展示任务，每一项目仅一个任务
+                title: {
+                    show: true, 
+                    text: "我的甘特图测试--任务模式",
+                    showSavePdf:true,
+                    showSaveJson:true,
+                    showOpenJson:true,
+                    newProject: {
+                        show: false,
+                        serviceUrl: "https://192.168.0.1/aiService", //后端服务地址
+                        itemTypes: [{ id: 1001, title: "B/S软件开发" }, {id:1002,title:"B/S软件测试"}]    //新建时选择列表
+                    }
+                },  //, showSavePdf:false, showExportJson:true
+                timeView: "week",  //初始视图
+                zoomView: "0",       //视图大小
+                legend: { show: false },         //定义图例
+                item: {
+                    canAdd: true,
+                    canEdit: true,
+                    canDelete: true,
+                    fields: taskFields, //左边项目列表字段定义，id，name是必有字段
+                    
+                },
+                task: {
+                    showName: true,
+                    showAssignee: true,
+                    showType: false,
+                    showLag: true, //是否显示延迟
+                    showTip: false,
+                    showProgress: true,
+                    minInterval: 240, //时间间隔最小值分钟
+                    markInterval: 240, //对齐时间线分钟内,大于minInterval
+                    allowOverlap: false,  //同一行bar是否可以重叠,对event有效
+                    canAdd: true,
+                    canEdit: true,
+                    canDelete: true,
+                    skipTime: {
+                        enabled: true,
+                        period: "22:00-4:00",  //跳过时间段
+                        holidays: true   //跳过节假日
+                    },
+                    series: series,         //任务类型/系列定义
+                    //categories: categories, //大类，在log模式时用，仅支持x,y两个大类
+                    assignees: assignees
+                },
+                //colors: colors,         //颜色集合
+                specialDays: specialDays,   //特殊日：假日，调休集合
+                onSave: (tasks) => {        //组件上部的[保存]按下后保存数据的外部接口
+                    //tasks:当前任务列表
+                    tasks.forEach(task => {
+                        console.log(task);
+                    });
+                },
+                onTaskClick: (task) => {
+                    //console.log("task:", task);
+                },
+                onItemClick: (item) => {
+                    //console.log("item:", item);
+                },
+                onItemAdd: (items) => {         //组件项目列表的右键菜单的[增加]按下后新增项目的外部接口
+                    let tname = prompt("请输入名称：");
+                    if (tname) {
+                        //for (var i = 1000; i < 1001; i++) {
+                        var i = 1000;
+                        const item = {};
+                        item.id = new Date().getTime() % 1000;
+                        item.name = tname + i;
+                        item.fldtest = new Date(new Date().getTime() + i * 3600000).toTimeString();
+                        items.push(item);
+                    }
+                },
+                onItemEdit: (task) => {     //组件项目列表的右键菜单的[编辑]按下后修改项目的外部接口
+                    let tname = prompt("请输入新名称：", task.name);
+                    if (!tname)
+                        task.cancel = true;
+                    else {
+                        task.cancel = false;
+                        task.name = tname;
+                    }
+                }
+            });
+            loadData(1);
+        }
+
+        // 页面加载完成后初始化
+        window.onload = init;
+
+        function loadData(i) {
+            if (i===1)
+                gantt.loadData(itemData1);
+            else if (i === 2)
+                gantt.loadData(data2);
+            else
+                gantt.loadData(data3);
+        }
+
+        function newProject() {
+            gantt.loadData([]);
+        }
+
+        function showData(type) {
+            switch (type) {
+                //case 2:
+                //    document.querySelector("#viewdata").innerHTML = JSON.stringify(gantt.getTreeData(), null, 4);
+                //    break;
+                case 1:
+                    document.querySelector("#viewdata").innerHTML = JSON.stringify(gantt.getData(false), null, 4);
+                    break;
+                default:
+                    document.querySelector("#viewdata").innerHTML = JSON.stringify(gantt.getData(true), null, 4);
+                    break;
+            }
+        }
+
+    </script>
+
+</body>
+</html>

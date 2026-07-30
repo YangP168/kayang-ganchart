@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Kayang.YangP -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kayang.ganchart.js — 技术文档</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1a1a2e; --muted: #6b7280;
+    --border: #e5e7eb; --accent: #2563eb; --accent-light: #eff6ff;
+    --red: #dc2626; --orange: #ea580c; --green: #16a34a; --code-bg: #f1f5f9;
+    --warn-bg: #fffbeb; --warn-border: #fcd34d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.7; padding: 24px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { font-size: 28px; border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-bottom: 8px; }
+  .meta { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+  h2 { font-size: 22px; margin: 40px 0 16px; padding-left: 12px; border-left: 4px solid var(--accent); }
+  h3 { font-size: 18px; margin: 28px 0 12px; color: #374151; }
+  h4 { font-size: 15px; margin: 20px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .card.note { background: var(--warn-bg); border-color: var(--warn-border); }
+  pre.diagram { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 16px 20px; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 12px 0; }
+  pre.diagram.small { font-size: 12px; line-height: 1.45; }
+  pre.diagram.tiny  { font-size: 11px; line-height: 1.4; }
+  code { background: var(--code-bg); padding: 2px 6px; border-radius: 4px; font-size: 13px; font-family: "Cascadia Code","Fira Code","SF Mono",Consolas,monospace; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  th { background: var(--code-bg); font-weight: 600; font-size: 13px; }
+  td { font-size: 14px; vertical-align: top; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .tag-red{background:#fef2f2;color:var(--red)}.tag-orange{background:#fff7ed;color:var(--orange)}
+  .tag-green{background:#f0fdf4;color:var(--green)}.tag-blue{background:var(--accent-light);color:var(--accent)}
+  .cols{display:flex;gap:20px;flex-wrap:wrap}.cols>*{flex:1;min-width:280px}
+  .cols-4>*{flex:1;min-width:220px}
+  .toc{list-style:none}.toc li{padding:4px 0}
+  .toc a{color:var(--accent);text-decoration:none}.toc a:hover{text-decoration:underline}
+  .badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600;margin-left:6px}
+  .badge-new{background:#dcfce7;color:#166534}.badge-fix{background:#fef2f2;color:#991b1b}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>kayang.ganchart.js</h1>
+<p class="meta">
+  版本 1.1.0.1 · 作者 Kayang.YangP · 构建于 2026/3/20 · 约 4700 行 · 268 KB
+  <br>纯 JavaScript 甘特图插件 · UMD 封装 · 无外部 UI 框架依赖
+</p>
+
+<!-- ============ TOC ============ -->
+<div class="card">
+<h3>📑 目录</h3>
+<ol class="toc">
+  <li><a href="#s1">总体架构与配置体系</a></li>
+  <li><a href="#s2">双模式设计 (event / task)</a></li>
+  <li><a href="#s3">DOM 布局结构</a></li>
+  <li><a href="#s4">核心数据流</a></li>
+  <li><a href="#s5">方法调用关系</a>
+    <ul>
+      <li><a href="#s5-1">生命周期 &amp; 配置合并</a></li>
+      <li><a href="#s5-2">数据管线</a></li>
+      <li><a href="#s5-3">渲染管线</a></li>
+      <li><a href="#s5-4">交互处理</a></li>
+      <li><a href="#s5-5">Bar 操作 (拖拽/缩放/编辑)</a></li>
+      <li><a href="#s5-6">文件 IO (打开/另存/导出PDF)</a></li>
+    </ul>
+  </li>
+  <li><a href="#s6">数据状态码</a></li>
+  <li><a href="#s7">前置依赖连接类型</a></li>
+  <li><a href="#s8">回调钩子</a></li>
+  <li><a href="#s9">附录：完整方法索引</a></li>
+</ol>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2 id="s1">一、总体架构与配置体系</h2>
+
+<div class="card">
+<pre class="diagram small">
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        模块级常量 (顶层作用域)                                  │
+│  SVG_NS        = "http://www.w3.org/2000/svg"   — SVG 命名空间，全插件统一引用  │
+│  HIDE_DELAY_MS = 1000                            — 弹出菜单/编辑器自动隐藏延迟    │
+│  DRAG_DELAY_MS = 300                             — 行拖拽启动延时               │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                        默认配置对象 (浅只读常量)                                 │
+│  ┌────────────────────────┐  ┌────────────────────────┐                      │
+│  │  defaultColors         │  │  defaultTaskOptions    │                      │
+│  │  Weekend   "#E4F6F8"   │  │  showName / showTip    │                      │
+│  │  Holiday   "#FFE8F0"   │  │  minInterval (30min)   │                      │
+│  │  weekendOn "#D4F2F4"   │  │  markInterval(120min)  │                      │
+│  │  workdayOff"#F2F4D4"   │  │  skipTime / showLag    │                      │
+│  │  Today     "red"       │  │  allowOverlap          │                      │
+│  │  Selected  "#bce4fa"   │  │  enableParallel        │                      │
+│  │  MarkLine  "#3498db"   │  │  series[] / assignees[]│                      │
+│  │  RefLine   "#d65147"   │  └────────────────────────┘                      │
+│  │  TaskSummary"#3498db"  │  ┌────────────────────────┐                      │
+│  │  Alternate/DayLine/    │  │  defaultItemOptions    │                      │
+│  │  TickLine ...          │  │  canAdd/Edit/Delete    │                      │
+│  └────────────────────────┘  │  fields[...]           │                      │
+│                              └────────────────────────┘                      │
+│  ┌──────────────────────────────────────────────────────────────────────┐    │
+│  │  defaultOptions (总配置容器)                                           │    │
+│  │    title: { show, text, showSavePdf, showSaveJson, showOpenJson,      │    │
+│  │             newProject: { show, serviceUrl, itemTypes } }             │    │
+│  │    legend / type / readOnly / timeView / zoomView / specialDays       │    │
+│  │    task / item / colors                                               │    │
+│  └──────────────────────────────────────────────────────────────────────┘    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                          ganChart (class)                                     │
+│  ┌──────────────────────────────────────────────────────────────────────┐    │
+│  │ 核心实例属性                                                           │    │
+│  │   container / options / tasker / tasksvger / items / tree            │    │
+│  │   currentView / zoomView / pixelsPerDay / viewSpan / rowHeight       │    │
+│  │   startDate / endDate / minDate / maxDate / rows / minInterval       │    │
+│  │   series_map / assignees_map / colorPalettes[15]                     │    │
+│  │   selectedTask / hideTimeout / dragTimer / fileName                  │    │
+│  │   holidays[] / weekendOns[] / workdayOffs[]                          │    │
+│  │   事件处理器缓存: _perBarHandlers[] / _perRowHandlers[] / ...         │    │
+│  └──────────────────────────────────────────────────────────────────────┘    │
+│  ┌──────────────────────────────────────────────────────────────────────┐    │
+│  │ static Utils { … } — 21 个纯函数工具                                   │    │
+│  │  日期⇔像素互转 / 日期截断与加减 / 格式化 / 脚本动态加载                 │    │
+│  └──────────────────────────────────────────────────────────────────────┘    │
+└──────────────────────────────────────────────────────────────────────────────┘
+</pre>
+<p><strong>封装方式：</strong>UMD — 浏览器 <code>&lt;script&gt;</code> 引入时挂载 <code>window.ganChart</code>；CommonJS / AMD 环境通过 <code>module.exports</code> 导出。</p>
+<p><strong>渲染策略：</strong>HTML <code>&lt;div&gt;</code> 任务条 + SVG 背景层/连接线，混合渲染。PDF 导出按需懒加载 <code>html2canvas</code> 和 <code>jsPDF</code>。</p>
+</div>
+
+<div class="card">
+<h4>配置合并流程</h4>
+<pre class="diagram small">
+用户传入 options ──→ _normalizeOptions(options)  ← 构造函数第一步调用
+                          │
+                          ├── Object.assign({}, defaultOptions, options)          顶层
+                          ├── Object.assign({}, defaultTaskOptions, options.task) task 合并
+                          ├── Object.assign({}, defaultItemOptions, options.item) item 合并
+                          ├── Object.assign({}, defaultSpecialDays, …)            specialDays
+                          ├── Object.assign({}, defaultNewProject, …)             newProject
+                          └── Object.assign({}, defaultColors, options.colors)    颜色覆盖
+
+返回规范化 options ──→ 构造函数仅做派生计算（不再逐字段检查 hasOwnProperty）:
+                          ├── 提取视图参数 (currentView / zoomView)
+                          ├── 提取特殊日期数组 (holidays / weekendOns / workdayOffs)
+                          ├── 构建 assignees_map 查表
+                          ├── 解析 skipTime.period → start / end
+                          ├── 计算 maxListWidth
+                          └── minInterval / markInterval 对齐到 15min / 60min 网格
+</pre>
+<p>所有默认值由 <code>_normalizeOptions</code> 通过 5 层 <code>Object.assign</code> 一次性合并完成。</p>
+</div>
+
+<!-- ============ 2 ============ -->
+<h2 id="s2">二、双模式设计</h2>
+
+<div class="cols">
+<div class="card">
+<h4><span class="tag tag-blue">type: "event"</span> 事件模式</h4>
+<ul>
+  <li>一个项目行可有 <b>多个</b> 独立任务条</li>
+  <li>通过右键菜单 <b>独立增删</b> 每个任务条</li>
+  <li>不支持前置依赖连线</li>
+  <li>不支持拖拽行排序（<code>handleMouseDown</code> 直接 return）</li>
+  <li>支持 <code>onItemAdd</code> / <code>onItemEdit</code> 外部回调接管增删逻辑</li>
+  <li>不显示进度条、里程碑、主管选择器</li>
+</ul>
+</div>
+<div class="card">
+<h4><span class="tag tag-orange">type: "task"</span> 任务模式</h4>
+<ul>
+  <li>一个项目行 <b>仅一个</b> 任务条 (1:1)</li>
+  <li>支持 <b>树形父子结构</b>：<code>xid</code> 指向父节点，<code>level</code> 为层级</li>
+  <li>支持 <b>汇总任务</b> (<code>_S</code>)：起止时间由子任务自动聚合</li>
+  <li>支持 <b>里程碑</b> (<code>_Z</code>)：菱形渲染，<code>end=start</code></li>
+  <li>支持 <b>前置依赖连线</b>：FS / FF / SS / SF 四种</li>
+  <li>支持拖拽行排序 → <code>refresh()</code> + <code>_syncParentTask()</code></li>
+  <li>数据输入支持 Tree 格式 (<code>_tranItems</code> 递归展平)</li>
+  <li>支持 <code>skipTime</code>（非工作时间跳过）/ <code>allowOverlap</code>（重叠检测）/ <code>enableParallel</code></li>
+  <li>显示进度条、里程碑复选框、主管选择器</li>
+</ul>
+</div>
+</div>
+
+<!-- ============ 3 ============ -->
+<h2 id="s3">三、DOM 布局结构</h2>
+
+<div class="card">
+<h4>Container 内 — 由 <code>_buildLayout()</code> 创建</h4>
+<pre class="diagram small">
+this.container                                          ← 外部传入的根 div
+├── .gheader                                            ← 顶部工具栏
+│   ├── .title                                          ← 项目标题 (innerHTML)
+│   ├── .legender                                       ← 图例列表 (&lt;li&gt;)
+│   ├── #dateRange                                      ← 视图日期范围文本
+│   └── .controls                                       ← 工具栏按钮组
+│       ├── #viewSelect  (日/周/月/年)                   ← ─→ _viewTo()
+│       ├── #zoomSelect  (-1/0/1/2)                    ← ─→ _zoomTo()
+│       ├── #toToday     (今天)                         ← ─→ _toToday()
+│       ├── #refresh     (刷新)                         ← ─→ refresh()
+│       ├── #createNew   (新计划)                       ← ─→ _showCreateNewDialog()
+│       ├── #openJson    (打开…)                        ← ─→ _openFile()
+│       ├── #saveData    (保存)                         ← ─→ saveData() + onSave
+│       ├── #saveFile    (另存…)                        ← ─→ saveFile()
+│       └── #exportPdf   (导出Pdf)                      ← ─→ exportPdf()
+│
+└── .gbody                                              ← 主体 (flex 布局)
+    ├── .task-list                                      ← 左侧：项目列表区
+    │   ├── .task-header                                ← 表头 (随列表水平滚动)
+    │   └── #taskList → #tasktable → table.task-grid
+    │       ├── colgroup                                ← 列宽定义
+    │       └── tbody                                   ← 项目行
+    │           └── tr.row[×N]                          ← 属性: row/id/xid/level/
+    │               ├── td.op                           ←        summary/status/start/end/path
+    │               └── td[×N]                          ← 数据列 (val + textContent)
+    │
+    ├── #splitbar                                       ← 分隔条 (mousedown 拖拽)
+    │
+    └── .time-container                                 ← 右侧：时间图表区
+        ├── #timeHeader                                 ← 时间刻度 (随任务区水平滚动)
+        │   ├── div.day / .week / .month / .year        ← 视图单元
+        │   └── svg.time-svger                          ← 刻度线 &amp; 时间标签层
+        │
+        └── #taskBarer                                  ← 任务条滚动容器 (双向)
+            ├── div.bar[×N]                             ← 任务条 (absolute 定位)
+            │   ├── span                                ← 条内文字
+            │   ├── div.bar-progress                    ← 进度填充
+            │   ├── div.resize-start/end                ← 拖拽手柄
+            │   └── mousedown → 选择/拖拽/缩放
+            ├── div.tip                                 ← 悬浮提示框
+            │
+            └── svg.svger                               ← SVG 背景层 (this.tasksvger)
+                ├── defs > marker#endmarker             ← 连线箭头 (▲)
+                │         marker#startmarker            ← 连线起点 (●)
+                ├── line.bg-xbar / .bg-ybar             ← 选择高亮
+                ├── line (行交替/日线/周末/节假日/今日线)
+                ├── path.reflink                        ← 前置依赖连线
+                └── foreignObject.link-label            ← 连线 ∆ 标签
+</pre>
+</div>
+
+<div class="card">
+<h4>Body 级元素 <span class="tag tag-red">不在 container 内</span> — 均由 <code>_buildTaskEditor()</code> 创建</h4>
+<pre class="diagram tiny">
+document.body
+├── div._gan_popmenus                        ← 右键菜单 (this._gan_popmenus)
+│   ├── #tbedit      (编辑)                   ← enabled 属性控制可点击
+│   ├── #tbadd       (增加)
+│   ├── #tbaddfolder (增加汇总, 仅 task)
+│   ├── #tbdelete    (删除)
+│   ├── #tbcancel    (取消删除)
+│   ├── #tbaddref    (增加前置连接)
+│   └── #tbdelref    (取消前置连接)
+│
+├── div._gan_editor                          ← 任务编辑浮窗 (this._gan_editor)
+│   └── ul > li
+│       ├── #fldtext     (&lt;input&gt;)           ← 名称
+│       ├── #fldtype     (&lt;select&gt;)          ← 类型 (series 填充)
+│       ├── #fldassignee (&lt;select&gt;)          ← 主管 (仅 task)
+│       ├── #fldmilestone(&lt;checkbox&gt;)        ← 里程碑 (仅 task)
+│       ├── #fldprogress (&lt;input range&gt;)     ← 进度 (仅 task)
+│       ├── #flddesc     (&lt;textarea&gt;)        ← 说明
+│       └── .tools > #cmdok / #cmdcancel     ← 确认/取消
+│
+└── div._gan_newproject_dialog               ← 新建项目对话框 (this._newProjectDialog)
+    └── .newproject-overlay > .newproject-content
+        ├── #newProjectType  (&lt;select&gt;)
+        ├── #newProjectStart (&lt;input date&gt;)
+        ├── #newProjectEnd   (&lt;input date&gt;)
+        ├── #newProjectDesc  (&lt;textarea&gt;)
+        └── #cmdNewProjectOk / #cmdNewProjectCancel
+</pre>
+</div>
+
+<!-- ============ 4 ============ -->
+<h2 id="s4">四、核心数据流</h2>
+
+<div class="card">
+<h4>数据加载</h4>
+<pre class="diagram">
+loadData(items)                             外部调用入口
+    │
+    ├── [task] Tree → List: _tranItems(root, [])  递归展平树形结构
+    │     └── _getItemPath(level, path, order)    生成章节号 "1.2.3"
+    │
+    ├── _initData(items)                    标准化 &amp; 补全默认值
+    │     ├── event: 遍历 item.data[] → 补全 type/category/col
+    │     ├── task:  补全 type/milestone/assignee/progress
+    │     ├── 时间 → Date → _roundDownTominInterval 裁剪到 minInterval
+    │     └── 统计 minDate/maxDate → _initViewSpan()
+    │
+    ├── _renderLegend()                     图例 DOM
+    ├── _loadHolidays()                     节假日格式化 "m/d/yyyy"
+    └── render()                            全量渲染 (见 §5.3)
+</pre>
+</div>
+
+<div class="card">
+<h4>保存回写</h4>
+<pre class="diagram small">
+saveData()                                  DOM → this.items / this.tree
+    │
+    ├── 遍历 tbody tr[row] → 从 td[val] 读取各字段 → 构建 item
+    │
+    ├── [event] 遍历 .bar[data-row] → item.data.push({id,text,type,category,…})
+    ├── [task]  .bar + svg reflink → item.data.push({taskId,type,lag})
+    │
+    ├── _mapArrayToTree(items, root)        List → Tree (Map 索引, O(1) 查父)
+    ├── _generatePath(tree)                 DFS 生成章节编号
+    └── _updateNodePath(nodes, items)       回写 path 到 flat items
+</pre>
+</div>
+
+<!-- ============ 5 ============ -->
+<h2 id="s5">五、方法调用关系</h2>
+
+<!-- 5.1 -->
+<h3 id="s5-1">5.1 生命周期 &amp; 配置合并</h3>
+<div class="card">
+<pre class="diagram small">
+constructor(containerId, options, items)
+    │
+    ├── _normalizeOptions(options)          5 层 Object.assign 深度合并
+    │
+    ├── 派生计算 (不再逐字段 hasOwnProperty)
+    │     ├── type / timeView / zoomView 提取
+    │     ├── holidays / weekendOns / workdayOffs 提取
+    │     ├── assignees_map 构建
+    │     ├── skipTime period → start / end
+    │     ├── maxListWidth 累加
+    │     └── minInterval/markInterval 对齐
+    │
+    ├── series_map / colorPalettes 初始化
+    │     └── 确保 _Z (里程碑) 和 _S (汇总) 内置类型存在
+    │
+    ├── _buildLayout()                     DOM 骨架 + 缓存引用 + _bindEvents()
+    ├── _buildTaskEditor()                 创建 body 级浮层 (3 个)
+    │
+    └── loadData(items) [可选]
+
+destroy()
+    ├── _unbindEvents()                    ← 解绑全部缓存事件处理器
+    ├── 清理: _activeDragCleanup / dragPreview / hideTimeout / dragTimer
+    ├── 移除 body 浮层元素
+    ├── container.innerHTML = ''
+    └── 置 null 所有引用
+</pre>
+</div>
+
+<!-- 5.2 -->
+<h3 id="s5-2">5.2 数据管线</h3>
+<div class="card">
+<pre class="diagram small">
+loadData(items)
+    ├── [task] _tranItems() 递归展平
+    ├── _initData() 标准化
+    ├── _renderLegend() / _loadHolidays()
+    └── render()
+
+getData(changed)            导出 (changed=true 仅返回 status>0 的变更项)
+exportData()                返回 this.tree
+refresh()                   saveData → _initData → render
+</pre>
+</div>
+
+<!-- 5.3 -->
+<h3 id="s5-3">5.3 渲染管线</h3>
+<div class="card">
+<pre class="diagram small">
+render()
+    ├── tasker.innerHTML = ""
+    │
+    ├── _renderTitle()                            标题 + minDate~maxDate
+    │
+    ├── _renderItems()                            左侧项目列表
+    │     ├── DocumentFragment 批量构建 tr.row
+    │     ├── 遍历 item.fields → td[val]+textContent
+    │     │     name: 拼接 path 前缀
+    │     │     assignee/type: 查表转显示名
+    │     │     progress→"X%" / milestone→"√"
+    │     │     start/end: _getDateString 格式化
+    │     ├── replaceChildren(fragment)
+    │     └── _bindItemEvents()                    行 mousedown 拖拽
+    │
+    ├── _renderTimeHeader()                       时间刻度 (day/week/month/year)
+    │     ├── svg.time-svger (SVG_NS 创建)
+    │     ├── 视图单元 div + 刻度线 _drawLine + 标签 _drawLabel
+    │     └── zoomView 控制刻度密度
+    │
+    ├── _renderBars()                             任务条 DOM
+    │     └── _buildBar(task, i) → _renderBar(bar)
+    │           ├── getPositionFromDate / getWidthFromDays 日期→像素
+    │           ├── 里程碑: class="diamond"
+    │           ├── series → bgColor/color/canDrag*
+    │           ├── _setBarTitle: span 文字 (名称/类型/负责人)
+    │           ├── resize-start/end + bar-progress
+    │           └── mousedown → _renderBarSelected + _initMove/_initResize
+    │
+    ├── _renderBacks()                             SVG 背景层
+    │     ├── _createDefs → marker × 2
+    │     ├── 行交替线 / 日线 / 周末色带 / 节假日 / 今日线
+    │     └── this.tasksvger = svg
+    │
+    ├── _renderLinks() [task]                      前置依赖连线
+    │     ├── _drawLink → _getLinkPoints (FS/FF/SS/SF)
+    │     └── _drawLinkLabel → _getDeltaDays → _drawFOLabel
+    │
+    ├── _toSelected()                             恢复滚动位置 & 选择状态
+    └── _adjustLayout()                           容器尺寸/列宽/滚动条校准
+</pre>
+</div>
+
+<!-- 5.4 -->
+<h3 id="s5-4">5.4 交互处理</h3>
+<div class="card">
+<pre class="diagram tiny">
+_bindEvents()
+    ├── #viewSelect.change  → _viewTo(mode)   saveData→_changeZoomView→_initViewSpan→render
+    ├── #zoomSelect.change  → _zoomTo(mode)   saveData→_changeZoomView→render
+    ├── .controls click     → _toToday / saveData+onSave / exportPdf / saveFile /
+    │                         _openFile / refresh / _showCreateNewDialog
+    │
+    ├── tasker click ─→ bar命中 / SVG命中 / 空白
+    │     ├── addRefLink 模式 → _drawLink() 连线目标
+    │     ├── onTaskClick 回调
+    │     └── _selectRow() / _selectCol()
+    │
+    ├── tasker contextmenu  → _showPopmenus(e)   权限位计算 + 定位
+    ├── tasker mousemove    → _updateTempPath()   连线拖拽预览
+    ├── #timeHeader click   → _drawTimeLine() / _selectCol()
+    │
+    ├── 滚动同步: #taskBarer↔#timeHeader↔#taskList
+    ├── #taskList wheel      → 垂直滚动同步
+    ├── #taskList contextmenu→ _showPopmenus(e)
+    └── document keydown ←→  → _drawTimeLine 微调
+
+_popmenusClickHandler
+    ├── source="bar": tbedit→编辑 / tbdelete→删除 / tbadd→新建bar
+    │                tbcancel→恢复 / tbaddref→连线 / tbdelref→删连线
+    └── source="row": 同上 + tbaddfolder→新增汇总 / tbadd→新增同级
+</pre>
+</div>
+
+<!-- 5.5 -->
+<h3 id="s5-5">5.5 Bar 操作</h3>
+<div class="card">
+<pre class="diagram small">
+bar mousedown → _renderBarSelected → 高亮 + 虚线 + tip + 头部时间标签
+    │
+    ├── [series.canDrag] → _initMove(e, bar)              整条拖拽
+    │     └── mousemove: deltaX→daysOffset→新start/end
+    │           _adjustByOffTime → _snapTimeLine → _isOverlap
+    │           → _renderBar → [task]_updateItem→_syncParentTask→_refreshLinks
+    │
+    └── [series.canDragStart/End] → _initResize(e, side)  端点缩放
+          └── deltaX→getMinDuration→daysDelta→新端点
+               同上校正/吸附/重叠/渲染链
+
+编辑器 cmdok:
+    ├── 读取 fldtext/type/assignee/milestone/progress/desc
+    ├── 更新 bar.dataset → milestone时end=start → status≠2→1
+    ├── _renderBar → [task]_updateItem → _renderBarSelected
+
+_syncParentTask(irow)                              汇总任务时间自动聚合
+    └── 沿 xid 链向上: 收集子任务 min(start)/max(end)
+        → 更新父 tr 属性 + td 显示 + 父 bar 渲染 + 连线刷新
+</pre>
+</div>
+
+<!-- 5.6 -->
+<h3 id="s5-6">5.6 文件 IO</h3>
+<div class="card">
+<pre class="diagram small">
+_openFile()   [按钮: "打开…"  | 选项: showOpenJson]
+    ├── 创建 &lt;input type="file" accept=".json"&gt; 并触发
+    ├── FileReader.readAsText → JSON.parse
+    ├── 自动识别格式: 数组 / {items} / {data}
+    ├── this.loadData(items)
+    ├── this.fileName = file.name
+    └── cancel 兜底清理 (cancel事件 + window.focus)
+
+saveFile()   [按钮: "另存…"  | 选项: showSaveJson]
+    └── Blob(JSON.stringify(exportData())) → URL.createObjectURL → &lt;a&gt;.click()
+
+exportPdf()  [按钮: "导出Pdf" | 选项: showSavePdf]  [async]
+    ├── _ensurePdfLibsLoaded()                    懒加载 html2canvas + jsPDF
+    ├── 分段: segmentWidth × rowHeight × rowcount × segmentsCount
+    ├── 逐行逐段 html2canvas(scale:2.0) 截取   每次 scroll + await 100ms
+    ├── new jsPDF({orientation:'landscape', unit:'px', format:[w,h]})
+    ├── 标题 html2canvas → addImage(jpeg)
+    ├── 逐行逐段 addImage 拼接 → rect 画框
+    └── pdf.save(filename)
+</pre>
+</div>
+
+<!-- ============ 6 ============ -->
+<h2 id="s6">六、数据状态码</h2>
+<div class="card">
+<table>
+<tr><th>状态</th><th>含义</th><th>行为</th></tr>
+<tr><td><span class="tag tag-green">0</span></td><td>正常 / 未修改</td><td>持久化后的稳定态；<code>getData(changed=true)</code> 不会返回</td></tr>
+<tr><td><span class="tag tag-orange">1</span></td><td>已修改</td><td>被标记需保存；<code>getData(changed=true)</code> 返回此项</td></tr>
+<tr><td><span class="tag tag-blue">2</span></td><td>新增</td><td>未持久化；编辑器取消时 event 模式直接删除 bar</td></tr>
+<tr><td><span class="tag tag-red">9</span></td><td>标记删除</td><td>软删除；可"取消"恢复为 1；refresh 时硬删除</td></tr>
+</table>
+</div>
+
+<!-- ============ 7 ============ -->
+<h2 id="s7">七、前置依赖连接类型</h2>
+<div class="card">
+<table>
+<tr><th>类型</th><th>全称</th><th>含义</th><th>∆ 计算</th><th>连线方向</th></tr>
+<tr><td><code>FS</code></td><td>Finish-to-Start</td><td>参考<b>结束</b> → 当前<b>开始</b></td><td><code>bar.start - ref.end</code></td><td>ref 右沿 → bar 左沿</td></tr>
+<tr><td><code>FF</code></td><td>Finish-to-Finish</td><td>参考<b>结束</b> → 当前<b>结束</b></td><td><code>bar.end - ref.end</code></td><td>ref 右沿 → bar 右沿</td></tr>
+<tr><td><code>SS</code></td><td>Start-to-Start</td><td>参考<b>开始</b> → 当前<b>开始</b></td><td><code>bar.start - ref.start</code></td><td>ref 左沿 → bar 左沿</td></tr>
+<tr><td><code>SF</code></td><td>Start-to-Finish</td><td>参考<b>开始</b> → 当前<b>结束</b></td><td><code>bar.end - ref.start</code></td><td>ref 左沿 → bar 右沿</td></tr>
+</table>
+<p>连线使用 SVG <code>&lt;path class="reflink"&gt;</code> 绘制，由 <code>_getLinkPoints()</code> 计算路径。标签 <code>∆: Xd Xh Xm</code> 通过 <code>&lt;foreignObject&gt;</code> 渲染。</p>
+</div>
+
+<!-- ============ 8 ============ -->
+<h2 id="s8">八、回调钩子</h2>
+<div class="card">
+<table>
+<tr><th>回调</th><th>触发时机</th><th>参数</th></tr>
+<tr><td><code>options.onItemClick</code></td><td>点击项目行</td><td><code>{ itemId, row, data[] }</code></td></tr>
+<tr><td><code>options.onTaskClick</code></td><td>点击任务条</td><td><code>{ itemId, taskId, row, type, status, start, end, data[] }</code></td></tr>
+<tr><td><code>options.onItemAdd</code></td><td>右键新增 (event)</td><td><code>items[]</code> — 需 push 新项到数组</td></tr>
+<tr><td><code>options.onItemEdit</code></td><td>右键编辑 (event)</td><td><code>task</code> — 设 <code>task.cancel=true</code> 中止</td></tr>
+<tr><td><code>options.onCreateNewProject</code></td><td>新建项目计划</td><td><code>{ projectTypeId, startDate, endDate, desc }</code> → 返回 items</td></tr>
+<tr><td><code>options.onSave</code></td><td>点击"保存"按钮</td><td><code>items[]</code></td></tr>
+</table>
+</div>
+
+<!-- ============ 9 ============ -->
+<h2 id="s9">九、附录：完整方法索引</h2>
+
+<div class="card">
+<div class="cols cols-4">
+
+<div>
+<h4>🟦 公共 (11)</h4>
+<table>
+<tr><td><code>constructor(cid,opts,items)</code></td></tr>
+<tr><td><code>destroy()</code></td></tr>
+<tr><td><code>loadData(items)</code></td></tr>
+<tr><td><code>getData(changed?)</code></td></tr>
+<tr><td><code>saveData()</code></td></tr>
+<tr><td><code>exportData()</code></td></tr>
+<tr><td><code>render()</code></td></tr>
+<tr><td><code>refresh()</code></td></tr>
+<tr><td><code>exportPdf()</code></td></tr>
+<tr><td><code>saveFile()</code></td></tr>
+<tr><td><code>_openFile()</code> <span class="badge badge-new">new</span></td></tr>
+</table>
+</div>
+
+<div>
+<h4>🟩 布局/事件 (12)</h4>
+<table>
+<tr><td><code>_normalizeOptions(o)</code></td></tr>
+<tr><td><code>_buildLayout()</code></td></tr>
+<tr><td><code>_buildTaskEditor()</code></td></tr>
+<tr><td><code>_bindEvents()</code></td></tr>
+<tr><td><code>_unbindEvents()</code></td></tr>
+<tr><td><code>_bindItemEvents()</code></td></tr>
+<tr><td><code>_showPopmenus(e)</code></td></tr>
+<tr><td><code>_showCreateNewDialog()</code></td></tr>
+<tr><td><code>_hideCreateNewDialog()</code></td></tr>
+<tr><td><code>_submitCreateNewProject()</code></td></tr>
+<tr><td><code>_fetchNewProjectTemplate(p)</code></td></tr>
+<tr><td><code>_adjustLayout()</code></td></tr>
+</table>
+</div>
+
+<div>
+<h4>🟨 数据 (9)</h4>
+<table>
+<tr><td><code>_initData(items)</code></td></tr>
+<tr><td><code>_initViewSpan()</code></td></tr>
+<tr><td><code>_tranItems(root,arr)</code></td></tr>
+<tr><td><code>_getItemPath(lv,p,o)</code></td></tr>
+<tr><td><code>_mapArrayToTree(i,root)</code></td></tr>
+<tr><td><code>_generatePath(nodes)</code></td></tr>
+<tr><td><code>_updateNodePath(n,i)</code></td></tr>
+<tr><td><code>_loadHolidays()</code></td></tr>
+<tr><td><code>_syncParentTask(row)</code></td></tr>
+</table>
+</div>
+
+<div>
+<h4>🟧 渲染 (13)</h4>
+<table>
+<tr><td><code>_renderTitle()</code></td></tr>
+<tr><td><code>_renderItems()</code></td></tr>
+<tr><td><code>_renderTimeHeader()</code></td></tr>
+<tr><td><code>_renderBars()</code></td></tr>
+<tr><td><code>_buildBar(task,i)</code></td></tr>
+<tr><td><code>_renderBar(bar)</code></td></tr>
+<tr><td><code>_setBarTitle(bar)</code></td></tr>
+<tr><td><code>_renderBarSelected(b,t,btn)</code></td></tr>
+<tr><td><code>_renderBacks()</code></td></tr>
+<tr><td><code>_createDefs(svg)</code></td></tr>
+<tr><td><code>_renderLinks()</code></td></tr>
+<tr><td><code>_renderLegend()</code></td></tr>
+<tr><td><code>_updateItem(bar)</code></td></tr>
+</table>
+</div>
+
+<div>
+<h4>🟥 交互 (15)</h4>
+<table>
+<tr><td><code>_addBar(id,n,r,c,s)</code></td></tr>
+<tr><td><code>_addItems(folder)</code></td></tr>
+<tr><td><code>_getNewRow(item)</code></td></tr>
+<tr><td><code>_editItem(e)</code></td></tr>
+<tr><td><code>_clickItem(orow)</code></td></tr>
+<tr><td><code>_initMove(e,bar)</code></td></tr>
+<tr><td><code>_initResize(e,side)</code></td></tr>
+<tr><td><code>_cancelDrag()</code></td></tr>
+<tr><td><code>_updateDragPreviewPos(e)</code></td></tr>
+<tr><td><code>_updateDropTarget(e)</code></td></tr>
+<tr><td><code>_endDragging()</code></td></tr>
+<tr><td><code>moveToTarget()</code></td></tr>
+<tr><td><code>isChild(srcs,target)</code></td></tr>
+<tr><td><code>_pushChildren(rows,r)</code></td></tr>
+<tr><td><code>_deleteLinks(bar)</code></td></tr>
+</table>
+</div>
+
+<div>
+<h4>🟪 SVG 绘制 (10)</h4>
+<table>
+<tr><td><code>_drawLine(svg,x1,y1,x2,y2,w,c,cls,dash,op)</code></td></tr>
+<tr><td><code>_drawLabel(svg,x,y,t,c,a,cls,id)</code></td></tr>
+<tr><td><code>_drawFOLabel(svg,pos,w,h,t,cls,id)</code></td></tr>
+<tr><td><code>_drawInvertedTriangle(svg,x,y,s,cls,id)</code></td></tr>
+<tr><td><code>_drawLink(svg,bar,ref,type)</code></td></tr>
+<tr><td><code>_getLinkPoints(bar,ref,type)</code></td></tr>
+<tr><td><code>_refreshLinks(svg,bar)</code></td></tr>
+<tr><td><code>_drawLinkLabel(svg,bar,ref,t)</code></td></tr>
+<tr><td><code>_getLinkLabelLeft(bar,ref,t)</code></td></tr>
+<tr><td><code>_getDeltaDays(bar,ref,t)</code></td></tr>
+</table>
+</div>
+
+<div>
+<h4>🟫 视图/选择 (9)</h4>
+<table>
+<tr><td><code>_viewTo(mode)</code></td></tr>
+<tr><td><code>_zoomTo(mode)</code></td></tr>
+<tr><td><code>_changeZoomView(z)</code></td></tr>
+<tr><td><code>_toToday()</code></td></tr>
+<tr><td><code>_toSelected()</code></td></tr>
+<tr><td><code>_selectRow(row)</code></td></tr>
+<tr><td><code>_selectCol(x)</code></td></tr>
+<tr><td><code>_resetSelected()</code></td></tr>
+<tr><td><code>_drawTimeLine(x)</code></td></tr>
+</table>
+</div>
+
+<div>
+<h4>⬜ 工具/辅助 (12)</h4>
+<table>
+<tr><td><code>_getSeries(type)</code></td></tr>
+<tr><td><code>_getFontColor(hex)</code></td></tr>
+<tr><td><code>_getLuminance(rgb)</code></td></tr>
+<tr><td><code>_hexToRgb(hex)</code></td></tr>
+<tr><td><code>_roundDownTominInterval(ts)</code></td></tr>
+<tr><td><code>_snapTimeLine(time)</code></td></tr>
+<tr><td><code>_adjustByOffTime(date,side)</code></td></tr>
+<tr><td><code>_isOverlap(r,c,id,s,e)</code></td></tr>
+<tr><td><code>_trunPosition(x)</code></td></tr>
+<tr><td><code>_getDateString(date)</code></td></tr>
+<tr><td><code>_findItemByStr(arr,str)</code></td></tr>
+<tr><td><code>_ensurePdfLibsLoaded()</code></td></tr>
+</table>
+</div>
+
+</div><!-- .cols-4 -->
+</div>
+
+<!-- ============ Utils ============ -->
+<div class="card">
+<h4>static Utils — 日期/位置/格式化工具 (21)</h4>
+<table>
+<tr><th>方法</th><th>签名</th><th>说明</th></tr>
+<tr><td><code>getPositionFromDate</code></td><td><code>(date, startDate)</code></td><td>日期 → 距起始日天数 (number)</td></tr>
+<tr><td><code>getDateFromPosition</code></td><td><code>(x, startDate, ppd)</code></td><td>像素位置 → Date</td></tr>
+<tr><td><code>getWidthFromDays</code></td><td><code>(days, view, ppd)</code></td><td>天数 → 像素宽度</td></tr>
+<tr><td><code>getMinDuration</code></td><td><code>(deltaX, ppd, minMin)</code></td><td>像素差 → 最小天数步进量</td></tr>
+<tr><td><code>formatDate</code></td><td><code>(date)</code></td><td>→ "m/d/yyyy"</td></tr>
+<tr><td><code>formatDisplay</code></td><td><code>(date)</code></td><td>→ "M/d"</td></tr>
+<tr><td><code>formatFullDate</code></td><td><code>(date)</code></td><td>→ "M/d/yyyy HH:mm"</td></tr>
+<tr><td><code>formatTimeHHmm</code></td><td><code>(date)</code></td><td>→ "HH:mm" (23:59→24:00)</td></tr>
+<tr><td><code>formatISOString</code></td><td><code>(date)</code></td><td>→ 本地 ISO 字符串</td></tr>
+<tr><td><code>getDayOfWeekChinese</code></td><td><code>(date)</code></td><td>→ "一"~"日"</td></tr>
+<tr><td><code>isWeekend</code></td><td><code>(dateStr)</code></td><td>→ boolean</td></tr>
+<tr><td><code>dateDiffInDays</code></td><td><code>(start, end)</code></td><td>→ number (浮点)</td></tr>
+<tr><td><code>addDays</code></td><td><code>(date, days)</code></td><td>→ Date (浮点天数)</td></tr>
+<tr><td><code>getMonthDays</code></td><td><code>(date)</code></td><td>→ 当月总天数</td></tr>
+<tr><td><code>dateTruncate</code></td><td><code>(date, unit)</code></td><td>截断到 day/week/month/year 首</td></tr>
+<tr><td><code>dateTruncateEnd</code></td><td><code>(date, unit)</code></td><td>截断到周期末 23:59:59</td></tr>
+<tr><td><code>getStartOfWeek</code></td><td><code>(date)</code></td><td>→ 当周周一 00:00</td></tr>
+<tr><td><code>setToEndOfDay</code></td><td><code>(date)</code></td><td>→ 23:59:59.999 (纯日期时)</td></tr>
+<tr><td><code>getTickDifference</code></td><td><code>(diffMs)</code></td><td>→ {days,hours,minutes,toString()}</td></tr>
+<tr><td><code>getTimeDifference</code></td><td><code>(a, b)</code></td><td>→ {days,hours,minutes,toString()}</td></tr>
+<tr><td><code>loadScript</code></td><td><code>(url)</code></td><td>→ Promise&lt;void&gt; 动态加载</td></tr>
+</table>
+</div>
+
+<!-- ============ 变更记录 ============ -->
+<div class="card note">
+<h4>📋 工具栏按钮一览</h4>
+<table>
+<tr><th>按钮 ID</th><th>显示文本</th><th>控制选项</th><th>触发方法</th><th>功能</th></tr>
+<tr><td><code>#viewSelect</code></td><td>日/周/月/年</td><td>—</td><td><code>_viewTo()</code></td><td>切换时间视图</td></tr>
+<tr><td><code>#zoomSelect</code></td><td>小/中/大/特大</td><td>—</td><td><code>_zoomTo()</code></td><td>缩放级别</td></tr>
+<tr><td><code>#toToday</code></td><td>今天</td><td>—</td><td><code>_toToday()</code></td><td>滚动到今日</td></tr>
+<tr><td><code>#refresh</code></td><td>刷新</td><td>—</td><td><code>refresh()</code></td><td>重渲染</td></tr>
+<tr><td><code>#createNew</code></td><td>新计划</td><td><code>newProject.show</code></td><td><code>_showCreateNewDialog()</code></td><td>从模板创建项目</td></tr>
+<tr><td><code>#openJson</code></td><td>打开…</td><td><code>showOpenJson</code></td><td><code>_openFile()</code></td><td>打开本地 JSON 文件</td></tr>
+<tr><td><code>#saveData</code></td><td>保存</td><td><code>onItemAdd/Edit</code></td><td><code>saveData()</code> + <code>onSave</code></td><td>保存到外部回调</td></tr>
+<tr><td><code>#saveFile</code></td><td>另存…</td><td><code>showSaveJson</code></td><td><code>saveFile()</code></td><td>导出 JSON 文件</td></tr>
+<tr><td><code>#exportPdf</code></td><td>导出Pdf</td><td><code>showSavePdf</code></td><td><code>exportPdf()</code></td><td>导出 PDF</td></tr>
+</table>
+</div>
+
+</div><!-- .wrap -->
+</body>
+</html>

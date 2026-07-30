@@ -1,0 +1,1131 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Kayang.YangP -->
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="kayang.ganchart.js"></script>
+    <link href="kayang.ganchart.css" type="text/css" rel="stylesheet">
+
+    <title>Kayang甘特图--事件模式</title>
+    <style>
+        body {
+            padding: 10px;
+            background: #f0f2f5;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+
+        .gcontainer {
+            /*max-width: 1200px;
+            margin: 0 auto;*/
+            background: white;
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid #eee;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            height: 100%;
+        }
+        .toolbar ul li {
+            padding: 0 10px;
+        }
+        .toolbar input {
+            padding:3px 5px;
+            border-radius:3px;
+            border:1px solid #c0c0c0;
+            cursor:pointer;
+        }
+    </style>
+</head>
+<body>
+    <div style="height:40px;"></div>
+    <ul style="display:flex;list-style:none;height:100%">
+        <li style="width:75%;">
+            <div class="gcontainer" id="gantt" style="height:800px;width:100%;"></div>
+        </li>
+        <li style="width:25%">
+            <div style="padding:10px;height:800px;width:100%" class="toolbar">
+                <ul style="display:flex;list-style:none;padding:5px;">
+                    <li></li>
+                    <li><input type="button" value="两行数据" onclick="loadData(1);" /></li>
+                    <li><input type="button" value="单行数据" onclick="loadData(2);" /></li>
+                    <li><input type="button" value="仅列表" onclick="loadData(3);" /></li>
+                    <li><input type="button" value="显示所有" onclick="showData(false);" /></li>
+                    <li><input type="button" value="显示变化" onclick="showData(true);" /></li>
+                    <li></li>
+                </ul>
+                <div id="viewdata" style="height:calc(100% - 30px);background-color:white;border:1px solid #c0c0c0;white-space: pre-wrap;    overflow: auto;"></div>
+            </div>
+        </li>
+    </ul>
+
+    <script>
+
+        // ==========================
+        // 全局控制函数
+        // ==========================
+        let gantt = null;
+        // 初始化数据
+        const data1 = [
+            {
+                id: 1, name: '张三', fldtest: "2026/1/2", data: [
+                    { id: 11, text: "请假1", start: '2026-02-25 12:00', end: '2026-02-27 23:59:59.999', progress: 30, type: 'A', category: "X" },
+                    { id: 12, pid: 11, text: "请假2", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59.999', progress: 70, type: 'B', category: "Y" },
+                    { id: 13, pid: 12, text: "迟到", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 90, type: 'H', category: "X" },
+                    { id: 14, text: "早退", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 10, type: 'B', category: "X" },
+
+                    { id: 15, pid: 14, text: "年假", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B', category: "Y" }
+                ]
+            },
+            {
+                id: 2, name: '李四', data: [
+                    { id: 22, text: "事假", bgColor: "#f28986", start: '2026-02-27 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A', category: "X" },
+                    { id: 23, text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A', category: "Y" },
+                    { id: 24, text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A', category: "X" },
+                    { id: 25, text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A', category: "Y" },
+                ]
+            },
+            {
+                id: 31, name: '王五', data: [{ id: 31, pid: 12, text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A' }]
+            },
+            {
+                id: 32, name: '赵六', data: [{ id: 32, text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'D' }]
+            },
+            {
+                id: 35, name: '唐僧', data: [{ id: 35, text: "请假", start: '2026-03-08', end: '2026-03-22', progress: 40, type: 'E' }]
+            },
+            {
+                id: 36, name: '孙悟空', data: [{ id: 36, pid: 35, text: "请假", start: '2026-03-21', end: '2026-03-28', progress: 0, type: 'C' }]
+            },
+            {
+                id: 37, name: '猪八戒', data: [{ id: 37, text: "请假", start: '2026-03-26', end: '2026-04-8', progress: 0, type: 'B' }]
+            },
+            {
+                id: 38, name: '沙和尚', data: [{ id: 38, text: "请假", start: '2026-03-21', end: '2026-04-28', progress: 0, type: 'B' }]
+            },
+            {
+                id: 39, name: '白骨精', data: [{ id: 39, text: "请假", start: '2026-04-21', end: '2026-05-8', progress: 0, type: 'D' }]
+            },
+            {
+                id: 40, name: '宋江', data: [{ id: 40, text: "请假", start: '2026-04-12', end: '2026-05-12', progress: 0, type: 'C' }]
+            },
+            {
+                id: 41, name: '吴用', data: [{ id: 41, text: "请假", start: '2026-05-21', end: '2026-05-28', progress: 0, type: 'E' }]
+            },
+            {
+                id: 42, name: '武松', data: [{ id: 42, text: "请假", start: '2026-03-29', end: '2026-04-30', progress: 0, type: 'E' }]
+            },
+            {
+                id: 43, name: '林冲', data: [{ id: 43, text: "请假", start: '2026-04-21', end: '2026-04-28', progress: 0, type: 'D' }]
+            },
+            {
+                id: 44, name: '店小二', data: [{ id: 44, text: "请假", start: '2026-04-21', end: '2026-05-28', progress: 0, type: 'C' }]
+            },
+            {
+                id: 45, name: '用户验收', data: [{ id: 45, text: "请假", start: '2026-05-21', end: '2026-05-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 46, name: '联调测试', data: [{ id: 46, text: "请假", start: '2026-05-21', end: '2026-06-28', progress: 0, type: 'C' }]
+            },
+            {
+                id: 47, name: '联调测试', data: [{ id: 47, text: "请假", start: '2026-06-2', end: '2026-07-28', progress: 0, type: 'D' }]
+            },
+            {
+                id: 48, name: '用户验收', data: [{ id: 48, text: "请假", start: '2026-06-29', end: '2026-08-30', progress: 0, type: 'D' }]
+            },
+            {
+                id: 49, name: '联调测试', data: [{ id: 49, text: "请假", start: '2026-04-21', end: '2026-07-28', progress: 0, type: 'B' }]
+            },
+            {
+                id: 50, name: '联调测试', data: [{ id: 50, text: "请假", start: '2026-07-21', end: '2026-10-28', progress: 0, type: 'B' }]
+            },
+            {
+                id: 51, name: '用户验收', data: [{ id: 51, text: "请假", start: '2026-08-29', end: '2026-11-30', progress: 0, type: 'D' }]
+            },
+            {
+                id: 52, name: '联调测试', data: [{ id: 52, text: "请假", start: '2026-09-21', end: '2026-09-28', progress: 0, type: 'E' }]
+            },
+            {
+                id: 53, name: '联调测试', data: [{ id: 53, text: "请假", start: '2026-09-28', end: '2026-11-28', progress: 0, type: 'B' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 54, name: '用户验收', data: [{ id: 54, text: "请假", start: '2026-10-1', end: '2026-11-30', progress: 0, type: 'C' }]
+            },
+            {
+                id: 55, name: '项目上线', data: [{ id: 55, text: "请假", start: '2026-11-21', end: '2026-12-31', progress: 0, type: 'D' }]
+            },
+            {
+                id: 110, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "请假", bgColor: "#f25986", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59', progress: 100, type: 'C' },
+                    { text: "迟到", bgColor: "red", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 100, type: 'B' },
+                    { text: "早退", bgColor: "yellow", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 100, type: 'A' },
+
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B' }
+                ]
+            },
+            {
+                id: 120, name: '李四', startDate: "5/6/2021", endDate: "3/8/2026", data: [
+                    { text: "事假", bgColor: "#f28986", start: '2026-03-03 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A' },
+                    { text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A' },
+                    { text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A' },
+                    { text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 150, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-22', progress: 40, type: 'A' }]
+            },
+            {
+                id: 160, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-21', end: '2026-03-28', progress: 0, type: 'B' }]
+            }
+
+        ];
+
+        const data2 = [
+            {
+                id: 1, name: '项目启动会', fldtest: "2026/1/2", data: [
+                    { id: 11, text: "请假1", start: '2026-02-25 12:00', end: '2026-02-27 23:59:59.999', progress: 30, type: 'A'},
+                    { id: 12, pid: 11, text: "请假2", start: '2026-03-02 12:00', end: '2026-03-03 23:59:59.999', progress: 70, type: 'B'},
+                    { id: 13, pid: 12, text: "迟到", start: '2026-03-04 8:30', end: '2026-03-04 8:30', progress: 90, type: 'H'},
+                    { id: 14, text: "早退", start: '2026-03-06 17:00', end: '2026-03-06 18:00', progress: 10, type: 'B'},
+
+                    { id: 15, pid: 14, text: "年假", start: '2026-03-12 13:00', end: '2026-03-22 12:00', progress: 50, type: 'B'}
+                ]
+            },
+            {
+                id: 2, name: '需求分析', data: [
+                    { id: 22, text: "事假", bgColor: "#f28986", start: '2026-02-27 11:00', end: '2026-03-06 10:30', progress: 100, type: 'A'},
+                    { id: 23, text: "病假", bgColor: "#82a986", start: '2026-03-07 12:30', end: '2026-03-07 16:00', progress: 100, type: 'A'},
+                    { id: 24, text: "年假", bgColor: "#f2c986", start: '2026-03-10', end: '2026-03-17', progress: 80, type: 'A'},
+                    { id: 25, text: "年假", bgColor: "#c25986", start: '2026-03-26', end: '2026-03-27 12:00', progress: 90, type: 'A' },
+                ]
+            },
+            {
+                id: 31, name: '系统设计', data: [{ id: 31, pid: 12, text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A' }]
+            },
+            {
+                id: 32, name: '前端开发', data: [{ id: 32, text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'D' }]
+            },
+            {
+                id: 35, name: '后端开发', data: [{ id: 35, text: "请假", start: '2026-03-08', end: '2026-03-22', progress: 40, type: 'E' }]
+            },
+            {
+                id: 36, name: '联调测试', data: [{ id: 36, pid: 35, text: "请假", start: '2026-03-21', end: '2026-03-28', progress: 0, type: 'C' }]
+            },
+            {
+                id: 130, name: '王五', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-05', end: '2026-03-12', progress: 75, type: 'A', dependencies: { taskId: "2", type: "FS", lag: 1 } }]
+            },
+            {
+                id: 140, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-20', progress: 50, type: 'A' }]
+            },
+            {
+                id: 150, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-08', end: '2026-03-22', progress: 40, type: 'A' }]
+            },
+            {
+                id: 160, name: '张三', startDate: "5/6/2021", endDate: "3/8/2026", data: [{ text: "请假", start: '2026-03-21', end: '2026-03-28', progress: 0, type: 'B' }]
+            }
+
+        ];
+
+        const data3 = [
+            {
+                id: 1, name: '项目启动会', fldtest: "2026/1/2"
+            },
+            {
+                id: 2, name: '需求分析'
+            },
+            {
+                id: 31, name: '系统设计'
+            },
+            {
+                id: 32, name: '前端开发'
+            },
+            {
+                id: 35, name: '后端开发'
+            },
+            {
+                id: 36, name: '联调测试'
+            },
+            {
+                id: 45, name: '用户验收'
+            }
+        ]
+        const taskFields = [{ id: "id", title: "ID", width: 45 }, { id: "name", title: "名称", width: 120 }, { id: "fldtest", title: "测试" },];
+        const series =
+            [
+                {
+                    type: "A",
+                    title: "请假",
+                    canDrag: true,
+                    canDragStart: false,
+                    canDragEnd: true
+                },
+                {
+                    type: "B",
+                    title: "加班",
+                    canDrag: true,
+                    canDragStart: true,
+                    canDragEnd: false
+                },
+                {
+                    type: "C",
+                    title: "迟到",
+                    canDrag: true,
+                    canDragStart: true,
+                    canDragEnd: false
+                },
+                {
+                    type: "D",
+                    title: "早退",
+                    canDrag: true,
+                    canDragStart: true,
+                    canDragEnd: true
+                },
+                {
+                    type: "E",
+                    title: "早班",
+                    canDragStart: true,
+                    canDragEnd: true
+                },
+                {
+                    type: "F",
+                    title: "中班",
+                    canDragStart: true,
+                    canDragEnd: false
+                },
+                {
+                    type: "G",
+                    title: "晚班",
+                    canDragStart: true,
+                    canDragEnd: false
+                }
+            ];
+        const specialDays = {
+            holidays: ['2026/1/1', '2026/1/2', '2026/3/8', '2026/5/1', '2026/5/2', '2026/5/3', '2026/5/4', '2026/10/1', '2026/2/25', '2026/2/26'],  //假日
+            weekendOns: ['2026/5/9'], //周末调休上班
+            workdayOffs: ['2026/5/5']  //工作日调休休息
+        };
+        //const categories = [
+        //    { type: "X", title: "出勤", rowIndex: 0 }
+        //    , { type: "Y", title: "劳动合同", rowIndex: 1 }
+        //];
+        const locale=
+        {
+            // ── 视图切换 ──
+            view_day: 'Day', view_week: 'Week', view_month: 'Month', view_year: 'Year',
+
+            // ── 缩放下拉 ──
+            zoom_small: 'Small', zoom_medium: 'Medium', zoom_large: 'Large', zoom_xlarge: 'X-Large',
+
+            // ── 工具栏按钮 ──
+            btn_today: 'Today', btn_refresh: 'Refresh', btn_newPlan: 'New Plan',
+            btn_open: 'Open...', btn_save: 'Save', btn_saveAs: 'Save As...', btn_exportPdf: 'Export PDF',
+
+            // ── 列表表头 ──
+            col_projectName: 'Project Name',
+
+            // ── 右键菜单 ──
+            menu_edit: 'Edit', menu_add: 'Add', menu_addFolder: 'Add Summary',
+            menu_delete: 'Delete', menu_cancel: 'Undo Delete',
+            menu_addRef: 'Add Dependency', menu_delRef: 'Remove Dependency',
+
+            // ── 任务编辑浮窗 ──
+            ed_name: 'Name', ed_type: 'Type', ed_desc: 'Description',
+            ed_assignee: 'Assignee', ed_milestone: 'Milestone', ed_progress: 'Progress',
+            ed_confirm: 'OK', ed_cancel: 'Cancel',
+
+            // ── 新建项目对话框 ──
+            dlg_createTitle: 'Create New Project Plan',
+            dlg_projectType: 'Project Type',
+            dlg_startDate: 'Start Date', dlg_endDate: 'End Date',
+            dlg_desc: 'Description', dlg_descHint: 'Optional description',
+            dlg_ok: 'OK', dlg_cancel: 'Cancel',
+
+            // ── 提示消息 ──
+            msg_selectProject: 'Please select a project type and fill in the start/end dates.',
+            msg_endBeforeStart: 'End date cannot be earlier than start date.',
+            msg_loadTemplateFail: 'Failed to load project template: ',
+            msg_noServiceUrl: 'newProject.serviceUrl is not configured.',
+            msg_serviceFail: 'Service call failed: ',
+            msg_jsonParseFail: 'JSON parse failed: ',
+            msg_fileReadFail: 'File read failed.',
+
+            // ── 内置系列名称 ──
+            ser_milestone: 'Milestone', ser_summary: 'Summary Task',
+
+            // ── 新建默认名称 ──
+            new_taskName: 'New Task', new_summaryName: 'New Summary',
+
+            // ── PDF 导出 ──
+            pdf_exporting: 'Exporting PDF, please wait...',
+            pdf_cancelling: 'Cancelled...',
+
+            // ── 默认字段名 ──
+            defaultField: 'Name',
+
+            // ── 星期 ──
+            weekdays: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+
+            // ── 日期格式符 ──
+            date_year: '/', date_month: '/', date_day: '',
+            // ↑ 效果: "2026/7/6" (year="" month="/" day="" → 数字+分隔符)
+            // 如需 "Jul 6, 2026" 可改为依赖浏览器 toLocaleDateString
+
+            // ── tasktip 浮层标签 ──
+            tip_start: 'Start', tip_end: 'End', tip_duration: 'Duration',
+            tip_progress: 'Progress', tip_desc: 'Description',
+
+            // ── 错误信息 ──
+            err_loadScript: 'Failed to load script'
+        }
+
+        const colors = {
+            Weekend: "#E4F6F8",
+            Holiday: "#FFE8F0",
+            weekendOn: "#D4F2F4",
+            workdayOff: "#F2F4D4",
+            Today: "red",
+            Selected: "#bce4fa",
+            MarkLine: "#3498db",
+            Alternate: "#f8f8fa",
+            DayLine: "#f2f8f8",
+            TickLine: "#d0d0d0",
+            RefLine: "#d65147",
+            TaskSummary: "#3498db"
+        }
+        function init() {
+            //左边表格为项目列表，右边为任务区，上部为时间/日期刻度，下部为任务显示区
+            gantt = new ganChart("gantt", {
+                //locale:locale,
+                type: 'event',  //event模式：用于展示日程任务，如出勤、班次、请假、加班、劳动合同等都有开始结束时间，同项目(行)可以显示多任务。task模式：用于展示任务，每一项目仅一个任务
+                title: { 
+                    show: true, 
+                    text: "我的甘特图测试--事件模式",
+                    showSavePdf:true,
+                    showSaveJson:true,
+                    showOpenJson:true },
+                timeView: "day",  //初始视图
+                zoomView: "0",       //视图大小
+                legend: { show: true },         //定义图例
+                item: {
+                    canAdd: true,
+                    canEdit: true,
+                    canDelete: true,
+                    fields: taskFields, //左边项目列表字段定义，id，name是必有字段
+                },
+                task: {
+                    showName: true,
+                    showType: true,
+
+                    minInterval: 30, //时间间隔最小值分钟
+                    allowOverlap: false,  //同一行bar是否可以重叠
+                    canAdd: true,
+                    canEdit: true,
+                    canDelete: true,
+                    skipTime: {
+                        enabled: false,
+                        period: "22:00-4:00",  //跳过时间段
+                        holidays: false   //跳过节假日
+                    },
+                    series: series,         //任务类型/系列定义
+                    //enableParallel:true     //并行模式：每一行可以上下显示两行记录，便于比较显示，如考勤：上一行为刷卡记录，下面是请假加班等，因为时间上会有重合，分两行显示就可以。
+                },
+                //colors: colors,         //颜色集合
+                specialDays: specialDays,   //特殊日：假日，调休集合
+                onSave: (tasks) => {        //组件上部的[保存]按下后保存数据的外部接口
+                    //tasks:当前任务列表
+                    tasks.forEach(task => {
+                        console.log(task);
+                    });
+                },
+                onTaskClick: (task) => {
+                    console.log("itemId:", task.itemId, "task:", task);
+                },
+                onItemAdd: (tasks) => {         //组件项目列表的右键菜单的[增加]按下后新增项目的外部接口
+                    let tname = prompt("请输入名称：");
+                    if (tname)
+                        for (var i = 1000; i < 1020; i++) {
+                            const task = {};
+                            task.id = i;
+                            task.name = tname + i;
+                            task.fldtest = new Date(new Date().getTime() + i * 3600000).toTimeString();
+                            tasks.push(task);
+                        }
+                },
+                onItemEdit: (task) => {     //组件项目列表的右键菜单的[编辑]按下后修改项目的外部接口
+                    let tname = prompt("请输入新名称：", task.name);
+                    if (!tname)
+                        task.cancel = true;
+                    else {
+                        task.cancel = false;
+                        task.name = tname;
+                    }
+                }
+            });
+
+            loadData(1);
+        }
+
+        // 页面加载完成后初始化
+        window.onload = init;
+
+        function loadData(i) {
+            if (i===1)
+                gantt.loadData(data1);
+            else if (i === 2)
+                gantt.loadData(data2);
+            else
+                gantt.loadData(data3);
+        }
+
+        function showData(changed) {
+            document.querySelector("#viewdata").innerHTML = JSON.stringify( gantt.getData(changed),null,4);
+        }
+
+    </script>
+
+</body>
+</html>
