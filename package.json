@@ -25,10 +25,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kayang/kayang-ganchart.git"
+    "url": "git+https://github.com/YangP168/kayang-ganchart.git"
   },
-  "homepage": "https://github.com/kayang/kayang-ganchart",
+  "homepage": "https://github.com/YangP168/kayang-ganchart",
   "bugs": {
-    "url": "https://github.com/kayang/kayang-ganchart/issues"
+    "url": "https://github.com/YangP168/kayang-ganchart/issues"
   }
 }

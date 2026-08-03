@@ -393,7 +393,7 @@ SOFTWARE.
 - **作者**：Kayang.YangP
 - **版本**：v1.1.0.1
 - **构建日期**：2026-03-20
-- **仓库**：[https://github.com/kayang/kayang-ganchart](https://github.com/kayang/kayang-ganchart)
+- **仓库**：[https://github.com/YangP168/kayang-ganchart](https://github.com/YangP168/kayang-ganchart)
 - **技术文档**：详见 `kayang.ganchart.html`
 
 ---
